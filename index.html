@@ -1,878 +1,682 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบจองเวรพยาบาลออนไลน์ หอผู้ป่วยอุบัติเหตุ2</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-    <style>
-        body { font-family: 'Sarabun', sans-serif; background-color: #f1f5f9; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบจองเวรพยาบาลออนไลน์ (Real-time Firebase)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  
+  <style>
+    body { font-family: 'Prompt', sans-serif; background-color: #f1f5f9; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  </style>
 </head>
-<body class="text-slate-800">
+<body class="text-slate-800 antialiased text-base">
 
-    <!-- Header -->
-    <header class="bg-blue-800 text-white shadow-md">
-        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
-            <div>
-                <h1 class="text-xl font-bold flex items-center gap-2">
-                    📋 ระบบจองเวรพยาบาลออนไลน์ หอผู้ป่วยอุบัติเหตุ2
-                </h1>
-                <p class="text-xs text-blue-200 mt-1">
-                    แสดงผลแบ่งกลุ่มเวรเรียลไทม์ จำกัดเวรละ 4 คน | เงื่อนไข: จองวัน OFF ได้คนละไม่เกิน 5 วัน/เดือน
-                </p>
-            </div>
-            
-            <div class="flex flex-wrap items-center gap-2">
-                <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3 py-2 rounded-lg shadow flex items-center gap-1 transition cursor-pointer">
-                    📥 ส่งออกไฟล์ Excel
-                </button>
-
-                <!-- แถบเครื่องมือผู้ดูแลระบบ (แสดงเมื่อล็อกอิน Admin) -->
-                <div id="adminControls" class="hidden flex flex-wrap items-center gap-2">
-                    <span class="bg-amber-300 text-amber-950 text-xs font-bold px-3 py-2 rounded-lg">
-                        🔓 โหมดผู้ดูแลระบบ (กด × เพื่อลบเวร)
-                    </span>
-
-                    <button onclick="openNurseManager()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer">
-                        👥 จัดการรายชื่อ
-                    </button>
-
-                    <button onclick="openChangePasswordModal()" class="bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer">
-                        🔑 เปลี่ยนรหัสผ่าน
-                    </button>
-
-                    <button onclick="openClearDataModal()" class="bg-rose-700 hover:bg-rose-600 text-white text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer">
-                        🗑️ ล้างข้อมูล
-                    </button>
-                </div>
-
-                <!-- ปุ่มสถานะเปิด/ปิดระบบ -->
-                <button id="toggleRegBtn" onclick="toggleRegistration()" class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer">
-                    🟢 เปิดรับลงทะเบียน
-                </button>
-
-                <button id="adminLoginBtn" onclick="toggleAdminMode()" class="bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer">
-                    ⚙️ ผู้ดูแลระบบ
-                </button>
-            </div>
+  <!-- Header (ขยายเต็มหน้าจอ 98% เพื่อให้ปฏิทินกว้างและอ่านง่าย) -->
+  <header class="bg-gradient-to-r from-teal-700 to-emerald-600 text-white shadow-md">
+    <div class="w-full max-w-[1800px] mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="bg-white/20 p-3 rounded-xl backdrop-blur-sm shrink-0">
+          <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
         </div>
-    </header>
-
-    <!-- Main Content -->
-    <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        <!-- Left Panel -->
-        <div class="lg:col-span-4">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sticky top-6">
-                <h2 class="text-lg font-bold text-slate-800 border-b pb-3 mb-4 flex items-center gap-2">
-                    📝 ลงทะเบียนจองเวร
-                </h2>
-
-                <!-- แจ้งเตือนเมื่อปิดระบบ -->
-                <div id="closedAlertBox" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-lg p-3 mb-4 text-sm font-medium">
-                    🔒 ขณะนี้ผู้ดูแลระบบได้ <strong>ปิดรับลงทะเบียน</strong> ชั่วคราว
-                </div>
-
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1">ชื่อพยาบาล (เลือกจากรายชื่อ)</label>
-                        <select id="nurseSelect" onchange="updateOffQuotaDisplay()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            <option value="">-- กรุณาเลือกชื่อ --</option>
-                        </select>
-                    </div>
-
-                    <div id="offQuotaBox" class="hidden bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-900">
-                        คุณ <strong id="selectedNurseName">-</strong> ใช้สิทธิ์ OFF เดือนนี้ไป 
-                        <strong id="usedOffCount" class="text-blue-700">0/5 วัน</strong> 
-                        (เหลือจองได้อีก <span id="remainOffCount">5</span> วัน)
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1">วันที่ต้องการจอง</label>
-                        <input type="date" id="bookingDate" onchange="syncCalendarWithInputDate()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1">ประเภทเวร</label>
-                        <select id="shiftType" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            <option value="morning">☀️ เช้า (จำกัด 4 คน)</option>
-                            <option value="afternoon">⛅ บ่าย (จำกัด 4 คน)</option>
-                            <option value="night">🌙 ดึก (จำกัด 4 คน)</option>
-                            <option value="off">🏖️ OFF (จำกัด 4 คน / ไม่เกิน 5 วันต่อเดือน)</option>
-                        </select>
-                    </div>
-
-                    <button id="submitBtn" onclick="bookShift()" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg shadow transition cursor-pointer">
-                        ยืนยันการจองเวร
-                    </button>
-
-                    <div id="dbStatusBadge" class="text-xs text-center py-1.5 px-2 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                        ⚠️ โหมดทดสอบในเครื่อง (ใส่ Firebase Config เพื่อซิงค์ออนไลน์)
-                    </div>
-
-                    <p class="text-xs text-slate-500 text-center">
-                        * หากต้องการแก้ไขหรือยกเลิกเวร กรุณาแจ้งผู้ดูแลระบบ<br>
-                        * คลิกที่ชื่อในตารางเพื่อดูวันเวลาที่กดจอง
-                    </p>
-                </div>
-            </div>
+        <div>
+          <h1 class="text-2xl font-bold tracking-wide">ระบบจองเวรพยาบาลออนไลน์ (ระบบภาพรวม)</h1>
+          <p class="text-sm text-teal-100 mt-0.5">แสดงผลแบ่งกลุ่มเวรเรียลไทม์ จำกัดเวรละ 4 คน | เงื่อนไข: จองแต่ละเวร (เช้า/บ่าย/ดึก/OFF) ได้คนละไม่เกิน 5 ครั้ง/เวร/เดือน</p>
         </div>
+      </div>
 
-        <!-- Right Panel -->
-        <div class="lg:col-span-8">
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-                <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                        📅 ตารางภาพรวมเวรประจำเดือน
-                    </h2>
-                    <div class="flex items-center gap-2">
-                        <button onclick="changeMonth(-1)" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg font-bold cursor-pointer">&lt;</button>
-                        <span id="currentMonthLabel" class="font-bold text-slate-800 min-w-[130px] text-center">ธันวาคม 2569</span>
-                        <button onclick="changeMonth(1)" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg font-bold cursor-pointer">&gt;</button>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-7 gap-2 text-center font-bold text-xs text-slate-500 mb-2">
-                    <div class="text-red-500">อา.</div>
-                    <div>จ.</div>
-                    <div>อ.</div>
-                    <div>พ.</div>
-                    <div>พฤ.</div>
-                    <div>ศ.</div>
-                    <div class="text-blue-500">ส.</div>
-                </div>
-
-                <div id="calendarGrid" class="grid grid-cols-7 gap-2"></div>
-            </div>
-        </div>
-    </main>
-
-    <!-- Modal 1: แสดงข้อมูลวันเวลาการจองเวร -->
-    <div id="infoModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl">
-            <div class="flex justify-between items-center border-b pb-3 mb-3">
-                <h3 class="font-bold text-slate-800">ℹ️ ข้อมูลการจองเวร</h3>
-                <button onclick="closeModal('infoModal')" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">×</button>
-            </div>
-            <div class="space-y-2 text-sm">
-                <p><span class="text-slate-500">ชื่อพยาบาล:</span> <strong id="modalNurse" class="text-slate-800"></strong></p>
-                <p><span class="text-slate-500">วันที่ปฏิบัติงาน:</span> <strong id="modalDate" class="text-slate-800"></strong></p>
-                <p><span class="text-slate-500">ประเภทเวร:</span> <strong id="modalShift" class="text-blue-700"></strong></p>
-                <div class="bg-slate-100 p-3 rounded-lg mt-3 border border-slate-200">
-                    <p class="text-xs text-slate-500">วันและเวลาที่ทำรายการจอง:</p>
-                    <p id="modalTimestamp" class="font-bold text-emerald-700 mt-0.5"></p>
-                </div>
-            </div>
-            <button onclick="closeModal('infoModal')" class="mt-4 w-full bg-slate-800 hover:bg-slate-700 text-white py-2 rounded-lg text-sm font-medium cursor-pointer">
-                ปิดหน้าต่าง
-            </button>
-        </div>
+      <div class="flex items-center gap-2.5 flex-wrap justify-center">
+        <span id="connectionStatus" class="flex items-center gap-2 text-sm bg-white/20 px-3.5 py-2 rounded-full font-medium">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-300 animate-pulse"></span> กำลังเชื่อมต่อ...
+        </span>
+        <button onclick="exportCSV()" class="bg-white text-teal-800 hover:bg-teal-50 text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+          📥 ส่งออกไฟล์ Excel (.csv)
+        </button>
+        <button onclick="toggleAdminMode()" id="adminBtn" class="bg-slate-900 text-white hover:bg-slate-800 text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+          ⚙ ผู้ดูแลระบบ
+        </button>
+      </div>
     </div>
+  </header>
 
-    <!-- Modal 2: จัดการรายชื่อพยาบาล (เพิ่ม / แก้ไข / ลบ) -->
-    <div id="nurseManagerModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl flex flex-col max-h-[85vh]">
-            <div class="flex justify-between items-center border-b pb-3 mb-3">
-                <h3 class="font-bold text-slate-800">👥 จัดการรายชื่อพยาบาล</h3>
-                <button onclick="closeModal('nurseManagerModal')" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">×</button>
-            </div>
-
-            <div class="flex gap-2 mb-4">
-                <input type="text" id="newNurseInput" placeholder="พิมพ์ชื่อพยาบาลใหม่..." 
-                       onkeypress="if(event.key === 'Enter') addNewNurse()"
-                       class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                <button onclick="addNewNurse()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-2 rounded-lg transition cursor-pointer">
-                    + เพิ่มชื่อ
-                </button>
-            </div>
-
-            <div class="text-xs font-semibold text-slate-500 mb-2 flex justify-between">
-                <span>รายชื่อทั้งหมด (<span id="totalNursesCount">0</span> คน)</span>
-                <span>จัดการ</span>
-            </div>
-            <div id="nurseManagerList" class="overflow-y-auto flex-1 space-y-1.5 pr-1 border-t border-b py-2"></div>
-
-            <button onclick="closeModal('nurseManagerModal')" class="mt-4 w-full bg-slate-800 hover:bg-slate-700 text-white py-2 rounded-lg text-sm font-medium cursor-pointer">
-                เสร็จสิ้น
-            </button>
-        </div>
+  <!-- แถบเครื่องมือผู้ดูแลระบบ (ซ่อนอยู่จนกว่าจะล็อกอิน Admin) -->
+  <div id="adminPanel" class="hidden bg-slate-800 text-white border-b border-slate-700 shadow-inner">
+    <div class="w-full max-w-[1800px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col md:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-2 text-amber-300 font-semibold text-base">
+        <span>🛠️ แผงควบคุมผู้ดูแลระบบ:</span>
+        <span class="text-xs text-slate-300 font-normal">(คลิกที่ชื่อในตารางเพื่อลบเวรรายบุคคลได้ทันที)</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button onclick="toggleSystemStatus()" id="toggleSystemBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer flex items-center gap-1.5">
+          🟢 สถานะ: เปิดรับลงทะเบียน (คลิกเพื่อปิด)
+        </button>
+        <button onclick="openManageNursesModal()" class="bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer flex items-center gap-1.5">
+          👥 จัดการรายชื่อพยาบาล
+        </button>
+        <button onclick="changeAdminPassword()" class="bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer flex items-center gap-1.5">
+          🔑 เปลี่ยนรหัสผ่าน
+        </button>
+        <button onclick="clearAllData()" class="bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer flex items-center gap-1.5">
+          🗑️ ล้างข้อมูลตารางเวร
+        </button>
+      </div>
     </div>
+  </div>
 
-    <!-- Modal 3: เปลี่ยนรหัสผ่านผู้ดูแลระบบ -->
-    <div id="changePasswordModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl">
-            <div class="flex justify-between items-center border-b pb-3 mb-4">
-                <h3 class="font-bold text-slate-800">🔑 เปลี่ยนรหัสผ่านผู้ดูแลระบบ</h3>
-                <button onclick="closeModal('changePasswordModal')" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">×</button>
-            </div>
-
-            <div class="space-y-3 text-sm">
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">รหัสผ่านปัจจุบัน</label>
-                    <input type="password" id="currentPassInput" placeholder="กรอกรหัสผ่านเดิม" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-purple-500 focus:outline-none">
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">รหัสผ่านใหม่</label>
-                    <input type="password" id="newPassInput" placeholder="ตั้งรหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-purple-500 focus:outline-none">
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">ยืนยันรหัสผ่านใหม่</label>
-                    <input type="password" id="confirmPassInput" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" 
-                           onkeypress="if(event.key === 'Enter') saveNewAdminPassword()"
-                           class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-purple-500 focus:outline-none">
-                </div>
-            </div>
-
-            <div class="flex gap-2 mt-5">
-                <button onclick="closeModal('changePasswordModal')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 py-2 rounded-lg text-sm font-medium cursor-pointer">
-                    ยกเลิก
-                </button>
-                <button onclick="saveNewAdminPassword()" class="flex-1 bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-lg text-sm font-bold cursor-pointer">
-                    บันทึกรหัสผ่านใหม่
-                </button>
-            </div>
+  <!-- Main Content (ขยายกว้างเต็มจอ แบ่ง 12 คอลัมน์: ซ้าย 3 ส่วน, ขวา 9 ส่วน) -->
+  <main class="w-full max-w-[1800px] mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 xl:grid-cols-12 gap-6">
+    
+    <!-- คอลัมน์ซ้าย: ฟอร์มลงทะเบียน (3 ส่วนบนจอใหญ่) -->
+    <section class="xl:col-span-3 space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6">
+        <div class="flex justify-between items-center mb-5 pb-3.5 border-b border-slate-100 gap-2 flex-wrap">
+          <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+            📝 ลงทะเบียนจองเวร
+          </h2>
+          <span id="bookingStatusBadge" class="inline-flex items-center gap-1.5 text-sm font-semibold bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full border border-emerald-200">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> เปิดรับลงทะเบียน
+          </span>
         </div>
-    </div>
 
-    <!-- Modal 4: ล้างข้อมูลการจองเวร -->
-    <div id="clearDataModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl">
-            <div class="flex justify-between items-center border-b pb-3 mb-4">
-                <h3 class="font-bold text-rose-700">🗑️ ล้างข้อมูลการจองเวร</h3>
-                <button onclick="closeModal('clearDataModal')" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">×</button>
+        <form id="bookingForm" class="space-y-4">
+          <!-- เลือกชื่อพยาบาล -->
+          <div>
+            <label class="block text-base font-medium text-slate-700 mb-1.5">ชื่อพยาบาล (เลือกจากรายชื่อ)</label>
+            <select id="nurseSelect" required class="w-full rounded-xl border-slate-300 bg-slate-50 border p-3 text-base focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition">
+              <option value="">-- กรุณาเลือกชื่อ --</option>
+            </select>
+          </div>
+
+          <!-- การ์ดแสดงสิทธิ์คงเหลือ -->
+          <div class="bg-sky-50/80 rounded-xl p-4 border border-sky-200/70">
+            <div class="text-sm font-semibold text-sky-950 mb-3 flex flex-col gap-1">
+              <span>📊 สิทธิ์เดือน <span id="quotaMonthLabel" class="underline">ธันวาคม 2569</span> ของคุณ :</span>
+              <span id="selectedNurseLabel" class="text-teal-700 font-bold text-base">ยังไม่ได้เลือกชื่อ</span>
             </div>
-
-            <div class="space-y-3 text-sm">
-                <div class="bg-rose-50 border border-rose-200 rounded-lg p-3 text-rose-900 text-xs">
-                    ⚠️ <strong>คำเตือน:</strong> ข้อมูลที่ถูกลบจะไม่สามารถกู้คืนได้ กรุณาส่งออกไฟล์ Excel สำรองไว้ก่อนดำเนินการ
-                </div>
-
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">ขอบเขตข้อมูลที่ต้องการล้าง</label>
-                    <select id="clearScopeSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-rose-500 focus:outline-none">
-                        <option value="current_month">ล้างเฉพาะเดือนที่กำลังแสดงอยู่ (<span id="clearMonthTargetLabel"></span>)</option>
-                        <option value="all_bookings">ล้างข้อมูลการจองเวรทั้งหมด (ทุกเดือน/ทุกปี)</option>
-                        <option value="factory_reset">รีเซ็ตระบบทั้งหมด (ล้างการจอง + คืนค่ารายชื่อและรหัสเริ่มต้น)</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">ยืนยันรหัสผ่านผู้ดูแลระบบ</label>
-                    <input type="password" id="clearConfirmPassInput" placeholder="กรอกรหัสผ่านผู้ดูแลระบบเพื่อยืนยัน" 
-                           onkeypress="if(event.key === 'Enter') executeClearData()"
-                           class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-rose-500 focus:outline-none">
-                </div>
+            <div class="grid grid-cols-2 gap-2.5 text-sm">
+              <div class="bg-white p-3 rounded-lg border border-amber-200 flex flex-col justify-between shadow-2xs">
+                <span class="text-amber-700 font-semibold">☀ เวรเช้า</span>
+                <span id="quota-morning" class="font-bold text-slate-800 text-base mt-0.5">0/5 (เหลือ 5)</span>
+              </div>
+              <div class="bg-white p-3 rounded-lg border border-sky-200 flex flex-col justify-between shadow-2xs">
+                <span class="text-sky-700 font-semibold">⛅ เวรบ่าย</span>
+                <span id="quota-afternoon" class="font-bold text-slate-800 text-base mt-0.5">0/5 (เหลือ 5)</span>
+              </div>
+              <div class="bg-white p-3 rounded-lg border border-indigo-200 flex flex-col justify-between shadow-2xs">
+                <span class="text-indigo-700 font-semibold">🌙 เวรดึก</span>
+                <span id="quota-night" class="font-bold text-slate-800 text-base mt-0.5">0/5 (เหลือ 5)</span>
+              </div>
+              <div class="bg-white p-3 rounded-lg border border-rose-200 flex flex-col justify-between shadow-2xs">
+                <span class="text-rose-700 font-semibold">🏖 วันหยุด OFF</span>
+                <span id="quota-off" class="font-bold text-slate-800 text-base mt-0.5">0/5 (เหลือ 5)</span>
+              </div>
             </div>
+          </div>
 
-            <div class="flex gap-2 mt-5">
-                <button onclick="closeModal('clearDataModal')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 py-2 rounded-lg text-sm font-medium cursor-pointer">
-                    ยกเลิก
-                </button>
-                <button onclick="executeClearData()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2 rounded-lg text-sm font-bold cursor-pointer">
-                    ยืนยันการล้างข้อมูล
-                </button>
-            </div>
+          <!-- วันที่ต้องการจอง -->
+          <div>
+            <label class="block text-base font-medium text-slate-700 mb-1.5">วันที่ต้องการจอง</label>
+            <input type="date" id="dateInput" required value="2026-12-24" class="w-full rounded-xl border-slate-300 bg-slate-50 border p-3 text-base focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+
+          <!-- ประเภทเวร -->
+          <div>
+            <label class="block text-base font-medium text-slate-700 mb-1.5">ประเภทเวร (ไม่เกิน 5 ครั้ง/เวร/เดือน)</label>
+            <select id="shiftSelect" required class="w-full rounded-xl border-slate-300 bg-slate-50 border p-3 text-base focus:ring-2 focus:ring-teal-500 outline-none">
+              <option value="morning">☀ เช้า (จำกัด 4 คน / ไม่เกิน 5 ครั้งต่อเดือน)</option>
+              <option value="afternoon">⛅ บ่าย (จำกัด 4 คน / ไม่เกิน 5 ครั้งต่อเดือน)</option>
+              <option value="night">🌙 ดึก (จำกัด 4 คน / ไม่เกิน 5 ครั้งต่อเดือน)</option>
+              <option value="off">🏖 OFF (จำกัด 4 คน / ไม่เกิน 5 ครั้งต่อเดือน)</option>
+            </select>
+          </div>
+
+          <button type="submit" id="submitBtn" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-base font-semibold py-3.5 rounded-xl shadow-sm hover:shadow transition cursor-pointer">
+            ยืนยันการจองเวร
+          </button>
+        </form>
+
+        <div class="mt-5 pt-4 border-t border-slate-100 text-sm text-slate-600 space-y-1.5">
+          <p class="text-emerald-700 font-medium">☁ เชื่อมต่อฐานข้อมูล Cloud (Firebase) อัตโนมัติ</p>
+          <p>• หากต้องการแก้ไขหรือยกเลิกเวร กรุณาแจ้งผู้ดูแลระบบ</p>
+          <p>• คลิกที่ชื่อในตารางเพื่อดูจำนวนเวรและโควต้าที่เหลือ</p>
         </div>
-    </div>
+      </div>
+    </section>
 
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, set, onValue, push, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    <!-- คอลัมน์ขวา: ปฏิทินภาพรวม (9 ส่วนบนจอใหญ่ เพื่อให้ช่องกว้างอ่านง่าย) -->
+    <section class="xl:col-span-9">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row justify-between items-center mb-5 gap-4">
+          <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+            📅 ตารางภาพรวมเวรประจำเดือน
+          </h2>
+          <div class="flex items-center gap-3 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+            <button onclick="changeMonth(-1)" class="px-3.5 py-1.5 hover:bg-white rounded-lg text-slate-700 font-bold text-base transition cursor-pointer">&lt;</button>
+            <span id="currentMonthDisplay" class="px-4 font-bold text-lg text-slate-800">ธันวาคม 2569</span>
+            <button onclick="changeMonth(1)" class="px-3.5 py-1.5 hover:bg-white rounded-lg text-slate-700 font-bold text-base transition cursor-pointer">&gt;</button>
+          </div>
+        </div>
 
-        // =====================================================================
-        // ⚠️ นำค่า Firebase Config ของคุณมาวางแทนที่ตรงนี้
-        // =====================================================================
-        const firebaseConfig = {
-            apiKey: "AIzaSyCHsvdhqucG9byQxZE47AxRb8v4bezVJU0",
-                      authDomain: "nurse-db-cbc9c.firebaseapp.com",
-                      databaseURL: "https://nurse-db-cbc9c-default-rtdb.asia-southeast1.firebasedatabase.app",
-                      projectId: "nurse-db-cbc9c",
-                      storageBucket: "nurse-db-cbc9c.firebasestorage.app",
-                      messagingSenderId: "285296416812",
-                      appId: "1:285296416812:web:224fbb88b399e986bdd989",
-                      measurementId: "G-LLSP2BJX0V"
-        };
+        <!-- รองรับการเลื่อนแนวนอนบนหน้าจอมือถือ/แท็บเล็ต เพื่อไม่ให้บีบตัวหนังสือ -->
+        <div class="overflow-x-auto pb-2">
+          <div class="min-w-[900px]">
+            <!-- หัวตารางวันในสัปดาห์ -->
+            <div class="grid grid-cols-7 gap-2 text-center text-base font-semibold text-white mb-2.5">
+              <div class="py-2.5 bg-rose-600 rounded-xl">อา.</div>
+              <div class="py-2.5 bg-teal-700 rounded-xl">จ.</div>
+              <div class="py-2.5 bg-teal-700 rounded-xl">อ.</div>
+              <div class="py-2.5 bg-teal-700 rounded-xl">พ.</div>
+              <div class="py-2.5 bg-teal-700 rounded-xl">พฤ.</div>
+              <div class="py-2.5 bg-teal-700 rounded-xl">ศ.</div>
+              <div class="py-2.5 bg-purple-700 rounded-xl">ส.</div>
+            </div>
 
-        const DEFAULT_NURSES = [
-            "พลอยทัก", "กลอย", "ณัฐมน", "อิ๋ว", "ฟ้า", "ปิยมาภรณ์", 
-            "ภัทรนันท์", "ฟาง", "นัดดาว", "เพราะรัก", "นุ้ย", "Kk", 
-            "กร", "จิตราภรณ์", "เกวลิน"
-        ];
+            <!-- ตารางปฏิทิน -->
+            <div id="calendarGrid" class="grid grid-cols-7 gap-2">
+              <!-- สร้างช่องวันที่ด้วย JavaScript -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-        const SHIFT_CONFIG = {
-            morning: { label: "☀️ เช้า", plainLabel: "เช้า", color: "bg-amber-50 border-amber-200 text-amber-900" },
-            afternoon: { label: "⛅ บ่าย", plainLabel: "บ่าย", color: "bg-sky-50 border-sky-200 text-sky-900" },
-            night: { label: "🌙 ดึก", plainLabel: "ดึก", color: "bg-indigo-50 border-indigo-200 text-indigo-900" },
-            off: { label: "🏖️ OFF", plainLabel: "OFF", color: "bg-rose-50 border-rose-200 text-rose-900" }
-        };
+  </main>
 
-        let currentYear = 2026;
-        let currentMonth = 11; // ธันวาคม 2569
-        let isAdmin = false;
-        let isRegOpen = true;
-        let adminPassword = "1234";
-        let nursesList = [...DEFAULT_NURSES];
-        let bookingsData = {};
+  <!-- Firebase SDK (Modular v10) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, setDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
-        let db = null;
-        let useFirebase = firebaseConfig.apiKey !== "YOUR_API_KEY";
+    // ⚠️ นำค่า Config จากโปรเจกต์ Firebase ของคุณมาวางแทนที่ตรงนี้ ⚠️
+    const firebaseConfig = {
+      apiKey: "AIzaSyCHsvdhqucG9byQxZE47AxRb8v4bezVJU0",
+          authDomain: "nurse-db-cbc9c.firebaseapp.com",
+          databaseURL: "https://nurse-db-cbc9c-default-rtdb.asia-southeast1.firebasedatabase.app",
+          projectId: "nurse-db-cbc9c",
+          storageBucket: "nurse-db-cbc9c.firebasestorage.app",
+          messagingSenderId: "285296416812",
+          appId: "1:285296416812:web:224fbb88b399e986bdd989",
+          measurementId: "G-LLSP2BJX0V"
+    };
 
-        if (useFirebase) {
-            const app = initializeApp(firebaseConfig);
-            db = getDatabase(app);
-            const statusBadge = document.getElementById('dbStatusBadge');
-            statusBadge.textContent = "🟢 เชื่อมต่อฐานข้อมูลออนไลน์เรียลไทม์แล้ว";
-            statusBadge.className = "text-xs text-center py-1.5 px-2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200";
+    let db = null;
+    let shiftsCol = null;
+    let settingsDocRef = null;
+    let isFirebaseReady = false;
 
-            onValue(ref(db, 'nurse_bookings'), (snapshot) => {
-                bookingsData = snapshot.val() || {};
-                renderCalendar();
-                updateOffQuotaDisplay();
-            });
+    try {
+      if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        shiftsCol = collection(db, "nurse_shifts");
+        settingsDocRef = doc(db, "system_settings", "config");
+        isFirebaseReady = true;
+      }
+    } catch (e) {
+      console.error("Firebase Init Error:", e);
+    }
 
-            onValue(ref(db, 'system_settings/isRegOpen'), (snapshot) => {
-                if (snapshot.val() !== null) {
-                    isRegOpen = snapshot.val();
-                    updateRegButtonUI();
-                }
-            });
+    // ค่าเริ่มต้นของระบบ
+    let allBookings = [];
+    let nurseList = [
+      "พว.สมหญิง ใจดี",
+      "พว.กานดา รักษา",
+      "พว.วิภาดา สุขใจ",
+      "พว.นภา สดใส",
+      "พว.อรทัย งามตา"
+    ];
+    let isBookingOpen = true;
+    let adminPassword = "1234";
 
-            onValue(ref(db, 'system_settings/nursesList'), (snapshot) => {
-                if (snapshot.val() && Array.isArray(snapshot.val())) {
-                    nursesList = snapshot.val();
-                } else {
-                    set(ref(db, 'system_settings/nursesList'), nursesList);
-                }
-                renderNurseDropdown();
-                renderNurseManagerList();
-            });
+    let currentYear = 2026;
+    let currentMonth = 11; // 0 = ม.ค., 11 = ธ.ค.
+    let isAdmin = false;
 
-            onValue(ref(db, 'system_settings/adminPassword'), (snapshot) => {
-                if (snapshot.val()) {
-                    adminPassword = String(snapshot.val());
-                } else {
-                    set(ref(db, 'system_settings/adminPassword'), adminPassword);
-                }
-            });
+    const monthNames = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+
+    // 1. โหลดข้อมูลและซิงค์แบบ Real-time
+    if (isFirebaseReady) {
+      // ซิงค์การตั้งค่าระบบ (รายชื่อพยาบาล, สถานะเปิด-ปิด, รหัสผ่าน)
+      onSnapshot(settingsDocRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          if (data.nurseList) nurseList = data.nurseList;
+          if (typeof data.isBookingOpen === 'boolean') isBookingOpen = data.isBookingOpen;
+          if (data.adminPassword) adminPassword = data.adminPassword;
         } else {
-            const savedBookings = localStorage.getItem('nurse_bookings_backup');
-            if (savedBookings) bookingsData = JSON.parse(savedBookings);
-
-            const savedNurses = localStorage.getItem('nurse_list_backup');
-            if (savedNurses) nursesList = JSON.parse(savedNurses);
-
-            const savedReg = localStorage.getItem('nurse_reg_open_backup');
-            if (savedReg !== null) isRegOpen = JSON.parse(savedReg);
-
-            const savedPass = localStorage.getItem('nurse_admin_pass_backup');
-            if (savedPass) adminPassword = savedPass;
+          setDoc(settingsDocRef, { nurseList, isBookingOpen, adminPassword });
         }
-
-        // เปิดหน้าต่างล้างข้อมูล
-        window.openClearDataModal = function() {
-            if (!isAdmin) return alert("กรุณาเข้าสู่โหมดผู้ดูแลระบบก่อน");
-            const monthLabel = document.getElementById('currentMonthLabel').textContent;
-            const scopeSelect = document.getElementById('clearScopeSelect');
-            scopeSelect.options[0].text = `ล้างเฉพาะเดือนที่กำลังแสดงอยู่ (${monthLabel})`;
-            document.getElementById('clearConfirmPassInput').value = '';
-            document.getElementById('clearDataModal').classList.remove('hidden');
-        };
-
-        // ดำเนินการล้างข้อมูลตามขอบเขตที่เลือก
-        window.executeClearData = async function() {
-            const pass = document.getElementById('clearConfirmPassInput').value;
-            if (pass !== adminPassword) {
-                return alert("❌ รหัสผ่านผู้ดูแลระบบไม่ถูกต้อง");
-            }
-
-            const scope = document.getElementById('clearScopeSelect').value;
-
-            if (scope === 'current_month') {
-                const yearMonthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
-                const keysToDelete = Object.keys(bookingsData).filter(k => k.startsWith(yearMonthPrefix));
-
-                if (keysToDelete.length === 0) {
-                    closeModal('clearDataModal');
-                    return alert("ไม่มีข้อมูลการจองในเดือนนี้");
-                }
-
-                if (useFirebase) {
-                    for (const dateKey of keysToDelete) {
-                        await remove(ref(db, `nurse_bookings/${dateKey}`));
-                    }
-                } else {
-                    keysToDelete.forEach(dateKey => delete bookingsData[dateKey]);
-                    localStorage.setItem('nurse_bookings_backup', JSON.stringify(bookingsData));
-                    renderCalendar();
-                    updateOffQuotaDisplay();
-                }
-                closeModal('clearDataModal');
-                alert("✅ ล้างข้อมูลการจองเวรของเดือนที่เลือกเรียบร้อยแล้ว");
-
-            } else if (scope === 'all_bookings') {
-                if (useFirebase) {
-                    await remove(ref(db, 'nurse_bookings'));
-                } else {
-                    bookingsData = {};
-                    localStorage.removeItem('nurse_bookings_backup');
-                    renderCalendar();
-                    updateOffQuotaDisplay();
-                }
-                closeModal('clearDataModal');
-                alert("✅ ล้างข้อมูลการจองเวรทั้งหมดเรียบร้อยแล้ว");
-
-            } else if (scope === 'factory_reset') {
-                nursesList = [...DEFAULT_NURSES];
-                adminPassword = "1234";
-                isRegOpen = true;
-                bookingsData = {};
-
-                if (useFirebase) {
-                    await remove(ref(db, 'nurse_bookings'));
-                    await set(ref(db, 'system_settings'), {
-                        nursesList: nursesList,
-                        adminPassword: adminPassword,
-                        isRegOpen: true
-                    });
-                } else {
-                    localStorage.removeItem('nurse_bookings_backup');
-                    localStorage.removeItem('nurse_list_backup');
-                    localStorage.removeItem('nurse_admin_pass_backup');
-                    localStorage.removeItem('nurse_reg_open_backup');
-                    renderNurseDropdown();
-                    updateRegButtonUI();
-                    renderCalendar();
-                }
-                closeModal('clearDataModal');
-                alert("✅ รีเซ็ตระบบทั้งหมดกลับสู่ค่าเริ่มต้นเรียบร้อยแล้ว (รหัสผ่านคือ 1234)");
-            }
-        };
-
-        // เปิดหน้าต่างเปลี่ยนรหัสผ่าน
-        window.openChangePasswordModal = function() {
-            if (!isAdmin) return alert("กรุณาเข้าสู่โหมดผู้ดูแลระบบก่อน");
-            document.getElementById('currentPassInput').value = '';
-            document.getElementById('newPassInput').value = '';
-            document.getElementById('confirmPassInput').value = '';
-            document.getElementById('changePasswordModal').classList.remove('hidden');
-        };
-
-        // บันทึกรหัสผ่านใหม่
-        window.saveNewAdminPassword = async function() {
-            const currentPass = document.getElementById('currentPassInput').value;
-            const newPass = document.getElementById('newPassInput').value.trim();
-            const confirmPass = document.getElementById('confirmPassInput').value.trim();
-
-            if (currentPass !== adminPassword) {
-                return alert("❌ รหัสผ่านปัจจุบันไม่ถูกต้อง");
-            }
-            if (newPass.length < 4) {
-                return alert("⚠️ รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร");
-            }
-            if (newPass !== confirmPass) {
-                return alert("❌ รหัสผ่านใหม่และการยืนยันรหัสผ่านไม่ตรงกัน");
-            }
-
-            adminPassword = newPass;
-            if (useFirebase) {
-                await set(ref(db, 'system_settings/adminPassword'), adminPassword);
-            } else {
-                localStorage.setItem('nurse_admin_pass_backup', adminPassword);
-            }
-
-            closeModal('changePasswordModal');
-            alert("✅ เปลี่ยนรหัสผ่านผู้ดูแลระบบเรียบร้อยแล้ว!");
-        };
-
-        function renderNurseDropdown() {
-            const nurseSelect = document.getElementById('nurseSelect');
-            const currentSelected = nurseSelect.value;
-            nurseSelect.innerHTML = '<option value="">-- กรุณาเลือกชื่อ --</option>';
-            nursesList.forEach(name => {
-                const opt = document.createElement('option');
-                opt.value = name;
-                opt.textContent = name;
-                nurseSelect.appendChild(opt);
-            });
-            if (nursesList.includes(currentSelected)) {
-                nurseSelect.value = currentSelected;
-            }
-            updateOffQuotaDisplay();
-        }
-
-        async function saveNursesList() {
-            if (useFirebase) {
-                await set(ref(db, 'system_settings/nursesList'), nursesList);
-            } else {
-                localStorage.setItem('nurse_list_backup', JSON.stringify(nursesList));
-                renderNurseDropdown();
-                renderNurseManagerList();
-            }
-        }
-
-        window.openNurseManager = function() {
-            if (!isAdmin) return alert("กรุณาเข้าสู่โหมดผู้ดูแลระบบก่อน");
-            renderNurseManagerList();
-            document.getElementById('nurseManagerModal').classList.remove('hidden');
-        };
-
-        function renderNurseManagerList() {
-            const listEl = document.getElementById('nurseManagerList');
-            document.getElementById('totalNursesCount').textContent = nursesList.length;
-            listEl.innerHTML = '';
-
-            nursesList.forEach((name, index) => {
-                listEl.innerHTML += `
-                    <div class="flex justify-between items-center bg-slate-50 px-3 py-2 rounded-lg border border-slate-200 text-sm">
-                        <span class="font-medium text-slate-800">${index + 1}. ${name}</span>
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="editNurseName(${index})" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 px-2 py-1 rounded font-medium cursor-pointer">
-                                ✏️ แก้ไข
-                            </button>
-                            <button onclick="deleteNurseName(${index})" class="text-xs bg-red-100 hover:bg-red-200 text-red-800 px-2 py-1 rounded font-medium cursor-pointer">
-                                🗑️ ลบ
-                            </button>
-                        </div>
-                    </div>
-                `;
-            });
-        }
-
-        window.addNewNurse = async function() {
-            const input = document.getElementById('newNurseInput');
-            const newName = input.value.trim();
-            if (!newName) return alert("กรุณาพิมพ์ชื่อพยาบาล");
-            if (nursesList.includes(newName)) return alert("⚠️ มีรายชื่อนี้อยู่ในระบบแล้ว");
-
-            nursesList.push(newName);
-            input.value = '';
-            await saveNursesList();
-        };
-
-        window.editNurseName = async function(index) {
-            const oldName = nursesList[index];
-            const updatedName = prompt(`แก้ไขชื่อของ "${oldName}" เป็น:`, oldName);
-            if (updatedName === null) return;
-            const trimmed = updatedName.trim();
-            if (!trimmed) return alert("ชื่อไม่สามารถเว้นว่างได้");
-            if (trimmed !== oldName && nursesList.includes(trimmed)) {
-                return alert("⚠️ ชื่อนี้ซ้ำกับรายชื่อที่มีอยู่แล้ว");
-            }
-
-            nursesList[index] = trimmed;
-            await saveNursesList();
-        };
-
-        window.deleteNurseName = async function(index) {
-            const targetName = nursesList[index];
-            if (!confirm(`ต้องการลบ "${targetName}" ออกจากรายชื่อเลือกใช่หรือไม่?
-(ข้อมูลเวรที่เคยจองไว้ในตารางจะยังคงอยู่)`)) return;
-
-            nursesList.splice(index, 1);
-            await saveNursesList();
-        };
-
-        document.getElementById('bookingDate').value = "2026-12-01";
-
-        window.bookShift = async function() {
-            if (!isRegOpen && !isAdmin) {
-                alert("❌ ขณะนี้ระบบปิดรับลงทะเบียนจองเวรแล้ว");
-                return;
-            }
-
-            const nurse = document.getElementById('nurseSelect').value;
-            const dateStr = document.getElementById('bookingDate').value;
-            const shift = document.getElementById('shiftType').value;
-
-            if (!nurse) return alert("กรุณาเลือกชื่อพยาบาล");
-            if (!dateStr) return alert("กรุณาเลือกวันที่ต้องการจอง");
-
-            const dayBookings = bookingsData[dateStr] || {};
-            const shiftList = Object.entries(dayBookings).filter(([_, item]) => item.shift === shift);
-
-            if (shiftList.length >= 4) {
-                return alert(`❌ เวร${SHIFT_CONFIG[shift].plainLabel} วันที่ ${formatThaiDate(dateStr)} เต็ม 4 คนแล้ว`);
-            }
-
-            const alreadyBookedSameShift = shiftList.some(([_, item]) => item.nurse === nurse);
-            if (alreadyBookedSameShift) {
-                return alert(`⚠️ คุณ ${nurse} ได้จองเวรนี้ในวันที่ ${formatThaiDate(dateStr)} ไปแล้ว`);
-            }
-
-            if (shift === 'off') {
-                const monthPrefix = dateStr.substring(0, 7);
-                const usedOff = countNurseOffInMonth(nurse, monthPrefix);
-                if (usedOff >= 5) {
-                    return alert(`❌ คุณ ${nurse} ใช้สิทธิ์วัน OFF ครบ 5 วันในเดือนนี้แล้ว`);
-                }
-            }
-
-            const now = new Date();
-            const timestampStr = now.toLocaleDateString('th-TH', {
-                year: 'numeric', month: 'short', day: 'numeric',
-                hour: '2-digit', minute: '2-digit', second: '2-digit'
-            }) + " น.";
-
-            const newRecord = {
-                nurse: nurse,
-                shift: shift,
-                bookedAt: timestampStr,
-                rawTimestamp: now.getTime()
-            };
-
-            if (useFirebase) {
-                const newRef = push(ref(db, `nurse_bookings/${dateStr}`));
-                await set(newRef, newRecord);
-            } else {
-                if (!bookingsData[dateStr]) bookingsData[dateStr] = {};
-                bookingsData[dateStr]['local_' + Date.now()] = newRecord;
-                localStorage.setItem('nurse_bookings_backup', JSON.stringify(bookingsData));
-                renderCalendar();
-                updateOffQuotaDisplay();
-            }
-        };
-
-        function countNurseOffInMonth(nurseName, yearMonthPrefix) {
-            let count = 0;
-            Object.entries(bookingsData).forEach(([dateKey, entries]) => {
-                if (dateKey.startsWith(yearMonthPrefix)) {
-                    Object.values(entries).forEach(item => {
-                        if (item.nurse === nurseName && item.shift === 'off') count++;
-                    });
-                }
-            });
-            return count;
-        }
-
-        window.updateOffQuotaDisplay = function() {
-            const nurse = document.getElementById('nurseSelect').value;
-            const dateStr = document.getElementById('bookingDate').value;
-            const box = document.getElementById('offQuotaBox');
-
-            if (!nurse || !dateStr) {
-                box.classList.add('hidden');
-                return;
-            }
-
-            const monthPrefix = dateStr.substring(0, 7);
-            const used = countNurseOffInMonth(nurse, monthPrefix);
-            const remain = Math.max(0, 5 - used);
-
-            document.getElementById('selectedNurseName').textContent = nurse;
-            document.getElementById('usedOffCount').textContent = `${used}/5 วัน`;
-            document.getElementById('remainOffCount').textContent = remain;
-            box.classList.remove('hidden');
-        };
-
-        window.renderCalendar = function() {
-            const grid = document.getElementById('calendarGrid');
-            grid.innerHTML = '';
-
-            const thaiMonths = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
-            document.getElementById('currentMonthLabel').textContent = `${thaiMonths[currentMonth]} ${currentYear + 543}`;
-
-            const firstDay = new Date(currentYear, currentMonth, 1).getDay();
-            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-
-            for (let i = 0; i < firstDay; i++) {
-                grid.innerHTML += `<div class="bg-slate-50/50 rounded-lg min-h-[140px]"></div>`;
-            }
-
-            for (let day = 1; day <= daysInMonth; day++) {
-                const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                const dayEntries = bookingsData[dateStr] || {};
-
-                let shiftsHtml = '';
-                ['morning', 'afternoon', 'night', 'off'].forEach(shiftKey => {
-                    const items = Object.entries(dayEntries).filter(([_, val]) => val.shift === shiftKey);
-                    const cfg = SHIFT_CONFIG[shiftKey];
-
-                    let namesHtml = items.map(([id, val]) => `
-                        <div class="flex justify-between items-center bg-white/90 px-1.5 py-0.5 rounded text-[11px] mt-0.5 border border-black/5">
-                            <button onclick="showBookingInfo('${val.nurse}', '${dateStr}', '${cfg.label}', '${val.bookedAt || 'ไม่ระบุเวลา'}')" 
-                                    class="text-left truncate hover:underline font-medium text-slate-700 flex-1 cursor-pointer" title="คลิกเพื่อดูเวลาที่จอง">
-                                • ${val.nurse}
-                            </button>
-                            ${isAdmin ? `<button onclick="deleteBooking('${dateStr}', '${id}')" class="text-red-600 font-bold ml-1 hover:text-red-800 cursor-pointer" title="ยกเลิกเวร">×</button>` : ''}
-                        </div>
-                    `).join('');
-
-                    shiftsHtml += `
-                        <div class="${cfg.color} border rounded p-1 text-xs">
-                            <div class="flex justify-between items-center font-semibold text-[11px]">
-                                <span>${cfg.label}</span>
-                                <span>(${items.length}/4)</span>
-                            </div>
-                            ${namesHtml}
-                        </div>
-                    `;
-                });
-
-                grid.innerHTML += `
-                    <div class="border border-slate-200 rounded-lg p-1.5 bg-white flex flex-col gap-1 min-h-[160px] hover:border-blue-300 transition">
-                        <div class="font-bold text-xs text-slate-700 px-1">${day}</div>
-                        ${shiftsHtml}
-                    </div>
-                `;
-            }
-        };
-
-        window.showBookingInfo = function(nurse, dateStr, shiftLabel, bookedAt) {
-            document.getElementById('modalNurse').textContent = nurse;
-            document.getElementById('modalDate').textContent = formatThaiDate(dateStr);
-            document.getElementById('modalShift').textContent = shiftLabel;
-            document.getElementById('modalTimestamp').textContent = bookedAt;
-            document.getElementById('infoModal').classList.remove('hidden');
-        };
-
-        window.closeModal = function(modalId) {
-            document.getElementById(modalId).classList.add('hidden');
-        };
-
-        window.deleteBooking = async function(dateStr, id) {
-            if (!confirm("ต้องการลบรายการจองนี้ใช่หรือไม่?")) return;
-            if (useFirebase) {
-                await remove(ref(db, `nurse_bookings/${dateStr}/${id}`));
-            } else {
-                delete bookingsData[dateStr][id];
-                localStorage.setItem('nurse_bookings_backup', JSON.stringify(bookingsData));
-                renderCalendar();
-                updateOffQuotaDisplay();
-            }
-        };
-
-        window.changeMonth = function(step) {
-            currentMonth += step;
-            if (currentMonth > 11) { currentMonth = 0; currentYear++; }
-            if (currentMonth < 0) { currentMonth = 11; currentYear--; }
-            renderCalendar();
-        };
-
-        window.syncCalendarWithInputDate = function() {
-            const val = document.getElementById('bookingDate').value;
-            if (val) {
-                const [y, m] = val.split('-').map(Number);
-                currentYear = y;
-                currentMonth = m - 1;
-                renderCalendar();
-                updateOffQuotaDisplay();
-            }
-        };
-
-        window.toggleAdminMode = function() {
-            if (!isAdmin) {
-                const pass = prompt("กรุณาใส่รหัสผ่านผู้ดูแลระบบ:");
-                if (pass === null) return;
-                if (pass !== adminPassword) return alert("❌ รหัสผ่านไม่ถูกต้อง");
-            }
-            isAdmin = !isAdmin;
-            document.getElementById('adminControls').classList.toggle('hidden', !isAdmin);
-            const loginBtn = document.getElementById('adminLoginBtn');
-            loginBtn.textContent = isAdmin ? "🚪 ออกจากโหมดผู้ดูแล" : "⚙️ ผู้ดูแลระบบ";
-            loginBtn.className = isAdmin 
-                ? "bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer"
-                : "bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer";
-            
-            updateRegButtonUI();
-            renderCalendar();
-        };
-
-        window.toggleRegistration = async function() {
-            if (!isAdmin) return alert("🔒 เฉพาะผู้ดูแลระบบเท่านั้นที่สามารถเปิด/ปิดรับลงทะเบียนได้");
-            isRegOpen = !isRegOpen;
-            if (useFirebase) {
-                await set(ref(db, 'system_settings/isRegOpen'), isRegOpen);
-            } else {
-                localStorage.setItem('nurse_reg_open_backup', JSON.stringify(isRegOpen));
-            }
-            updateRegButtonUI();
-        };
-
-        function updateRegButtonUI() {
-            const btn = document.getElementById('toggleRegBtn');
-            const submitBtn = document.getElementById('submitBtn');
-            const closedAlert = document.getElementById('closedAlertBox');
-
-            if (isRegOpen) {
-                btn.textContent = "🟢 เปิดรับลงทะเบียน";
-                btn.className = "bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer";
-                closedAlert.classList.add('hidden');
-                submitBtn.disabled = false;
-                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-            } else {
-                btn.textContent = "🔴 ปิดรับลงทะเบียน";
-                btn.className = "bg-red-600 hover:bg-red-500 text-white text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer";
-                closedAlert.classList.remove('hidden');
-                
-                if (!isAdmin) {
-                    submitBtn.disabled = true;
-                    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                } else {
-                    submitBtn.disabled = false;
-                    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                }
-            }
-        }
-
-        function formatThaiDate(dateStr) {
-            const [y, m, d] = dateStr.split('-');
-            return `${d}/${m}/${Number(y) + 543}`;
-        }
-
-        window.exportToExcel = function() {
-            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-            const monthLabel = document.getElementById('currentMonthLabel').textContent;
-            const summaryRows = [];
-            const logRows = [];
-            let logIndex = 1;
-
-            for (let day = 1; day <= daysInMonth; day++) {
-                const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                const dayEntries = Object.values(bookingsData[dateStr] || {});
-
-                const getNames = (s) => dayEntries
-                    .filter(i => i.shift === s)
-                    .map(i => i.nurse)
-                    .join(', ');
-
-                summaryRows.push({
-                    "วันที่": formatThaiDate(dateStr),
-                    "เวรเช้า (☀️)": getNames('morning'),
-                    "เวรบ่าย (⛅)": getNames('afternoon'),
-                    "เวรดึก (🌙)": getNames('night'),
-                    "วันหยุด OFF (🏖️)": getNames('off')
-                });
-
-                dayEntries.forEach(item => {
-                    logRows.push({
-                        "ลำดับ": logIndex++,
-                        "วันที่ปฏิบัติงาน": formatThaiDate(dateStr),
-                        "ประเภทเวร": SHIFT_CONFIG[item.shift]?.plainLabel || item.shift,
-                        "ชื่อพยาบาล": item.nurse,
-                        "วันเวลาที่กดจอง": item.bookedAt || '-'
-                    });
-                });
-            }
-
-            const workbook = XLSX.utils.book_new();
-
-            const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-            wsSummary['!cols'] = [{ wch: 15 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 30 }];
-            XLSX.utils.book_append_sheet(workbook, wsSummary, "ตารางเวรประจำเดือน");
-
-            const wsLogs = XLSX.utils.json_to_sheet(logRows);
-            wsLogs['!cols'] = [{ wch: 8 }, { wch: 18 }, { wch: 15 }, { wch: 22 }, { wch: 28 }];
-            XLSX.utils.book_append_sheet(workbook, wsLogs, "ประวัติเวลาที่กดจอง");
-
-            XLSX.writeFile(workbook, `ตารางเวรพยาบาล_${monthLabel}.xlsx`);
-        };
-
         renderNurseDropdown();
-        updateRegButtonUI();
+        updateSystemUI();
+      });
+
+      // ซิงค์ข้อมูลการจองเวร
+      onSnapshot(shiftsCol, (snapshot) => {
+        allBookings = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        document.getElementById('connectionStatus').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> เชื่อมต่อ Firebase แล้ว`;
         renderCalendar();
-    </script>
+        updateNurseQuota();
+      }, (error) => {
+        console.error("Firebase Snapshot Error:", error);
+        document.getElementById('connectionStatus').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> เชื่อมต่อ Firebase ล้มเหลว`;
+      });
+    } else {
+      // โหมดทดสอบในเครื่อง (LocalStorage)
+      document.getElementById('connectionStatus').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> โหมดทดสอบ (กรุณาใส่ Firebase Config)`;
+      
+      const savedSettings = JSON.parse(localStorage.getItem('nurse_settings_demo'));
+      if (savedSettings) {
+        nurseList = savedSettings.nurseList || nurseList;
+        isBookingOpen = typeof savedSettings.isBookingOpen === 'boolean' ? savedSettings.isBookingOpen : true;
+        adminPassword = savedSettings.adminPassword || "1234";
+      }
+
+      const savedBookings = localStorage.getItem('nurse_shifts_demo');
+      if (savedBookings) {
+        allBookings = JSON.parse(savedBookings);
+      } else {
+        allBookings = [
+          { id: '1', date: '2026-12-01', nurse: 'พว.สมหญิง ใจดี', shift: 'morning' },
+          { id: '2', date: '2026-12-01', nurse: 'พว.วิภาดา สุขใจ', shift: 'afternoon' },
+          { id: '3', date: '2026-12-01', nurse: 'พว.นภา สดใส', shift: 'night' },
+          { id: '4', date: '2026-12-01', nurse: 'พว.อรทัย งามตา', shift: 'off' }
+        ];
+        localStorage.setItem('nurse_shifts_demo', JSON.stringify(allBookings));
+      }
+      renderNurseDropdown();
+      updateSystemUI();
+    }
+
+    // ฟังก์ชันบันทึกการตั้งค่าลง Firebase หรือ LocalStorage
+    async function saveSettings() {
+      const payload = { nurseList, isBookingOpen, adminPassword };
+      if (isFirebaseReady) {
+        await setDoc(settingsDocRef, payload, { merge: true });
+      } else {
+        localStorage.setItem('nurse_settings_demo', JSON.stringify(payload));
+        renderNurseDropdown();
+        updateSystemUI();
+      }
+    }
+
+    // อัปเดตตัวเลือกชื่อพยาบาลในฟอร์ม
+    function renderNurseDropdown() {
+      const select = document.getElementById('nurseSelect');
+      const currentVal = select.value;
+      select.innerHTML = `<option value="">-- กรุณาเลือกชื่อ --</option>` + 
+        nurseList.map(name => `<option value="${name}">${name}</option>`).join('');
+      if (nurseList.includes(currentVal)) select.value = currentVal;
+    }
+
+    // อัปเดตสถานะเปิด-ปิดการลงทะเบียน
+    function updateSystemUI() {
+      const badge = document.getElementById('bookingStatusBadge');
+      const submitBtn = document.getElementById('submitBtn');
+      const toggleBtn = document.getElementById('toggleSystemBtn');
+
+      if (isBookingOpen) {
+        badge.className = "inline-flex items-center gap-1.5 text-sm font-semibold bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full border border-emerald-200";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> เปิดรับลงทะเบียน`;
+        submitBtn.disabled = false;
+        submitBtn.className = "w-full bg-teal-600 hover:bg-teal-700 text-white text-base font-semibold py-3.5 rounded-xl shadow-sm hover:shadow transition cursor-pointer";
+        submitBtn.innerText = "ยืนยันการจองเวร";
+        toggleBtn.className = "bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer flex items-center gap-1.5";
+        toggleBtn.innerHTML = "🟢 สถานะ: เปิดรับลงทะเบียน (คลิกเพื่อปิด)";
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 text-sm font-semibold bg-rose-50 text-rose-700 px-3 py-1 rounded-full border border-rose-200";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> ปิดรับลงทะเบียนชั่วคราว`;
+        submitBtn.disabled = true;
+        submitBtn.className = "w-full bg-slate-300 text-slate-500 text-base font-semibold py-3.5 rounded-xl cursor-not-allowed";
+        submitBtn.innerText = "ปิดรับลงทะเบียนชั่วคราว";
+        toggleBtn.className = "bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition cursor-pointer flex items-center gap-1.5";
+        toggleBtn.innerHTML = "🔴 สถานะ: ปิดรับลงทะเบียน (คลิกเพื่อเปิด)";
+      }
+    }
+
+    // 2. ฟังก์ชันวาดปฏิทิน (ตัวหนังสือใหญ่ อ่านง่าย ไม่ตัดคำจนอ่านไม่ออก)
+    window.renderCalendar = function() {
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      const monthTitle = `${monthNames[currentMonth]} ${currentYear + 543}`;
+      document.getElementById('currentMonthDisplay').innerText = monthTitle;
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) {
+        grid.innerHTML += `<div class="min-h-[160px] bg-slate-100/60 rounded-xl border border-slate-200/50"></div>`;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayBookings = allBookings.filter(b => b.date === dateStr);
+
+        const shifts = {
+          morning: dayBookings.filter(b => b.shift === 'morning'),
+          afternoon: dayBookings.filter(b => b.shift === 'afternoon'),
+          night: dayBookings.filter(b => b.shift === 'night'),
+          off: dayBookings.filter(b => b.shift === 'off')
+        };
+
+        let html = `
+          <div class="min-h-[175px] bg-white rounded-xl border border-slate-300/80 p-2 flex flex-col justify-between hover:border-teal-500 transition shadow-2xs">
+            <div class="flex justify-between items-center mb-1.5 pb-1 border-b border-slate-100">
+              <span class="text-base font-bold text-slate-800">${day}</span>
+              <button onclick="quickSelectDate('${dateStr}')" class="text-xs bg-teal-50 text-teal-700 hover:bg-teal-600 hover:text-white px-2 py-0.5 rounded-md font-semibold transition cursor-pointer">+ จอง</button>
+            </div>
+            <div class="space-y-1.5 flex-1">
+              ${renderShiftBadge('☀ เช้า', shifts.morning, 'bg-amber-50 text-amber-900 border-amber-200')}
+              ${renderShiftBadge('⛅ บ่าย', shifts.afternoon, 'bg-sky-50 text-sky-900 border-sky-200')}
+              ${renderShiftBadge('🌙 ดึก', shifts.night, 'bg-indigo-50 text-indigo-900 border-indigo-200')}
+              ${renderShiftBadge('🏖 OFF', shifts.off, 'bg-rose-50 text-rose-900 border-rose-200')}
+            </div>
+          </div>`;
+        grid.innerHTML += html;
+      }
+    }
+
+    function renderShiftBadge(label, list, colorClass) {
+      if (list.length === 0) return '';
+      const names = list.map(item => {
+        const actionAttr = isAdmin 
+          ? `onclick="cancelShift('${item.id}', '${item.nurse}')" title="คลิกเพื่อลบเวร" class="cursor-pointer hover:line-through text-rose-700 font-semibold leading-snug py-0.5"` 
+          : `onclick="inspectNurse('${item.nurse}')" title="คลิกเพื่อดูโควต้าของ ${item.nurse}" class="cursor-pointer hover:underline leading-snug py-0.5"`;
+        return `<div ${actionAttr}>• ${item.nurse} ${isAdmin ? '❌' : ''}</div>`;
+      }).join('');
+
+      return `
+        <div class="text-xs p-1.5 rounded-lg border ${colorClass}">
+          <div class="font-bold flex justify-between items-center mb-0.5">
+            <span>${label}</span>
+            <span class="bg-white/80 px-1.5 rounded text-[11px]">${list.length}/4</span>
+          </div>
+          ${names}
+        </div>`;
+    }
+
+    // 3. บันทึกการจองเวร
+    document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!isBookingOpen) return Swal.fire('ปิดรับลงทะเบียน', 'ขณะนี้ระบบปิดรับการจองเวรชั่วคราว', 'warning');
+
+      const nurse = document.getElementById('nurseSelect').value;
+      const date = document.getElementById('dateInput').value;
+      const shift = document.getElementById('shiftSelect').value;
+
+      if (!nurse) return Swal.fire('แจ้งเตือน', 'กรุณาเลือกชื่อพยาบาล', 'warning');
+
+      const isDuplicate = allBookings.some(b => b.date === date && b.nurse === nurse && b.shift === shift);
+      if (isDuplicate) return Swal.fire('จองซ้ำไม่ได้', 'คุณได้จองเวรนี้ในวันนี้ไปแล้ว', 'error');
+
+      const shiftCount = allBookings.filter(b => b.date === date && b.shift === shift).length;
+      if (shiftCount >= 4) return Swal.fire('เวรเต็มแล้ว', 'เวรนี้มีผู้จองครบ 4 คนแล้ว กรุณาเลือกเวรอื่น', 'error');
+
+      const monthPrefix = date.substring(0, 7);
+      const nurseMonthlyShiftCount = allBookings.filter(b => b.nurse === nurse && b.shift === shift && b.date.startsWith(monthPrefix)).length;
+      if (nurseMonthlyShiftCount >= 5) return Swal.fire('เกินโควต้า', 'คุณจองเวรประเภทนี้ครบ 5 ครั้งในเดือนนี้แล้ว', 'error');
+
+      if (isFirebaseReady) {
+        try {
+          await addDoc(shiftsCol, { nurse, date, shift, createdAt: new Date() });
+          Swal.fire({ icon: 'success', title: 'จองเวรสำเร็จ!', timer: 1200, showConfirmButton: false });
+        } catch (err) {
+          Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถบันทึกข้อมูลลง Firebase ได้: ' + err.message, 'error');
+        }
+      } else {
+        allBookings.push({ id: Date.now().toString(), nurse, date, shift });
+        localStorage.setItem('nurse_shifts_demo', JSON.stringify(allBookings));
+        renderCalendar();
+        updateNurseQuota();
+        Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ (โหมดทดสอบ)', timer: 1200, showConfirmButton: false });
+      }
+    });
+
+    // 4. อัปเดตโควต้า
+    document.getElementById('nurseSelect').addEventListener('change', updateNurseQuota);
+    document.getElementById('dateInput').addEventListener('change', updateNurseQuota);
+
+    function updateNurseQuota() {
+      const nurse = document.getElementById('nurseSelect').value;
+      const date = document.getElementById('dateInput').value;
+      const monthPrefix = date ? date.substring(0, 7) : `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+
+      if (date) {
+        const [y, m] = date.split('-');
+        document.getElementById('quotaMonthLabel').innerText = `${monthNames[parseInt(m) - 1]} ${parseInt(y) + 543}`;
+      }
+
+      document.getElementById('selectedNurseLabel').innerText = nurse || 'ยังไม่ได้เลือกชื่อ';
+
+      ['morning', 'afternoon', 'night', 'off'].forEach(type => {
+        const count = nurse ? allBookings.filter(b => b.nurse === nurse && b.shift === type && b.date.startsWith(monthPrefix)).length : 0;
+        const remain = 5 - count;
+        document.getElementById(`quota-${type}`).innerText = `${count}/5 (เหลือ ${remain})`;
+      });
+    }
+
+    window.inspectNurse = function(nurseName) {
+      document.getElementById('nurseSelect').value = nurseName;
+      updateNurseQuota();
+    }
+
+    window.quickSelectDate = function(dateStr) {
+      document.getElementById('dateInput').value = dateStr;
+      updateNurseQuota();
+    }
+
+    // 5. ระบบจัดการสำหรับผู้ดูแลระบบ (Admin)
+    window.toggleAdminMode = async function() {
+      if (!isAdmin) {
+        const { value: password } = await Swal.fire({
+          title: 'เข้าสู่โหมดผู้ดูแลระบบ',
+          input: 'password',
+          inputLabel: 'กรุณากรอกรหัสผ่านผู้ดูแลระบบ',
+          inputPlaceholder: 'รหัสผ่าน...',
+          showCancelButton: true,
+          confirmButtonText: 'เข้าสู่ระบบ',
+          cancelButtonText: 'ยกเลิก'
+        });
+        if (password === adminPassword) {
+          isAdmin = true;
+          document.getElementById('adminBtn').classList.replace('bg-slate-900', 'bg-rose-600');
+          document.getElementById('adminBtn').classList.replace('hover:bg-slate-800', 'hover:bg-rose-500');
+          document.getElementById('adminBtn').innerHTML = '🔓 ออกจากโหมดผู้ดูแล';
+          document.getElementById('adminPanel').classList.remove('hidden');
+          renderCalendar();
+          Swal.fire({ icon: 'success', title: 'เข้าสู่โหมดผู้ดูแลแล้ว', timer: 1200, showConfirmButton: false });
+        } else if (password !== undefined) {
+          Swal.fire('รหัสผ่านไม่ถูกต้อง', '', 'error');
+        }
+      } else {
+        isAdmin = false;
+        document.getElementById('adminBtn').classList.replace('bg-rose-600', 'bg-slate-900');
+        document.getElementById('adminBtn').classList.replace('hover:bg-rose-500', 'hover:bg-slate-800');
+        document.getElementById('adminBtn').innerHTML = '⚙ ผู้ดูแลระบบ';
+        document.getElementById('adminPanel').classList.add('hidden');
+        renderCalendar();
+      }
+    }
+
+    // 5.1 เปิด-ปิดระบบลงทะเบียน
+    window.toggleSystemStatus = async function() {
+      isBookingOpen = !isBookingOpen;
+      await saveSettings();
+      Swal.fire({
+        icon: 'info',
+        title: isBookingOpen ? 'เปิดรับลงทะเบียนแล้ว' : 'ปิดรับลงทะเบียนชั่วคราวแล้ว',
+        timer: 1200,
+        showConfirmButton: false
+      });
+    }
+
+    // 5.2 จัดการรายชื่อพยาบาล (เพิ่ม / ลบ)
+    window.openManageNursesModal = async function() {
+      const renderListHtml = () => `
+        <div class="text-left space-y-3">
+          <div class="flex gap-2">
+            <input id="newNurseInput" type="text" placeholder="พิมพ์ชื่อ เช่น พว.ใจดี มีสุข" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-teal-500">
+            <button type="button" onclick="addNurseAction()" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer">+ เพิ่ม</button>
+          </div>
+          <div class="max-h-60 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+            ${nurseList.map((n, idx) => `
+              <div class="flex justify-between items-center px-3 py-2 text-sm bg-white hover:bg-slate-50">
+                <span class="font-medium text-slate-700">${idx + 1}. ${n}</span>
+                <button type="button" onclick="removeNurseAction(${idx})" class="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded text-xs font-semibold cursor-pointer">ลบออก</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      window.addNurseAction = async () => {
+        const input = document.getElementById('newNurseInput');
+        const name = input.value.trim();
+        if (!name) return;
+        if (nurseList.includes(name)) return Swal.showValidationMessage('มีรายชื่อนี้อยู่แล้ว');
+        nurseList.push(name);
+        await saveSettings();
+        Swal.update({ html: renderListHtml() });
+      };
+
+      window.removeNurseAction = async (index) => {
+        nurseList.splice(index, 1);
+        await saveSettings();
+        Swal.update({ html: renderListHtml() });
+      };
+
+      await Swal.fire({
+        title: '👥 จัดการรายชื่อพยาบาล',
+        html: renderListHtml(),
+        showConfirmButton: true,
+        confirmButtonText: 'เสร็จสิ้น',
+        confirmButtonColor: '#0d9488'
+      });
+    }
+
+    // 5.3 เปลี่ยนรหัสผ่านผู้ดูแลระบบ
+    window.changeAdminPassword = async function() {
+      const { value: newPass } = await Swal.fire({
+        title: '🔑 เปลี่ยนรหัสผ่านผู้ดูแลระบบ',
+        input: 'text',
+        inputLabel: 'กรอกรหัสผ่านใหม่ที่ต้องการตั้ง',
+        inputValue: adminPassword,
+        showCancelButton: true,
+        confirmButtonText: 'บันทึกรหัสผ่าน',
+        cancelButtonText: 'ยกเลิก',
+        inputValidator: (value) => {
+          if (!value || value.trim().length < 4) {
+            return 'กรุณากรอกรหัสผ่านอย่างน้อย 4 ตัวอักษร';
+          }
+        }
+      });
+
+      if (newPass) {
+        adminPassword = newPass.trim();
+        await saveSettings();
+        Swal.fire('สำเร็จ!', 'เปลี่ยนรหัสผ่านผู้ดูแลระบบเรียบร้อยแล้ว', 'success');
+      }
+    }
+
+    // 5.4 ล้างข้อมูลการจองเวร (เลือกได้ว่าจะล้างเฉพาะเดือนนี้ หรือล้างทั้งหมด)
+    window.clearAllData = async function() {
+      const monthTitle = `${monthNames[currentMonth]} ${currentYear + 543}`;
+      const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+
+      const result = await Swal.fire({
+        title: '🗑️ ล้างข้อมูลตารางเวร',
+        text: 'เลือกรูปแบบการล้างข้อมูลที่ต้องการ (ไม่สามารถกู้คืนได้)',
+        icon: 'warning',
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: `ล้างเฉพาะเดือน ${monthTitle}`,
+        denyButtonText: 'ล้างข้อมูลทั้งหมดทุกเดือน',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#f59e0b',
+        denyButtonColor: '#e11d48'
+      });
+
+      if (result.isConfirmed) {
+        const toDelete = allBookings.filter(b => b.date.startsWith(monthPrefix));
+        if (isFirebaseReady) {
+          for (const item of toDelete) {
+            await deleteDoc(doc(db, "nurse_shifts", item.id));
+          }
+        } else {
+          allBookings = allBookings.filter(b => !b.date.startsWith(monthPrefix));
+          localStorage.setItem('nurse_shifts_demo', JSON.stringify(allBookings));
+          renderCalendar();
+          updateNurseQuota();
+        }
+        Swal.fire('ล้างข้อมูลสำเร็จ', `ลบข้อมูลเวรเดือน ${monthTitle} เรียบร้อยแล้ว`, 'success');
+      } else if (result.isDenied) {
+        if (isFirebaseReady) {
+          const snap = await getDocs(shiftsCol);
+          for (const d of snap.docs) {
+            await deleteDoc(doc(db, "nurse_shifts", d.id));
+          }
+        } else {
+          allBookings = [];
+          localStorage.setItem('nurse_shifts_demo', JSON.stringify(allBookings));
+          renderCalendar();
+          updateNurseQuota();
+        }
+        Swal.fire('ล้างข้อมูลทั้งหมดสำเร็จ', 'ตารางเวรทั้งหมดถูกรีเซ็ตเรียบร้อยแล้ว', 'success');
+      }
+    }
+
+    // ลบเวรรายบุคคล
+    window.cancelShift = async function(docId, nurseName) {
+      if (!isAdmin) return;
+      const result = await Swal.fire({
+        title: 'ยกเลิกเวรนี้?',
+        text: `ต้องการลบเวรของ ${nurseName} ใช่หรือไม่`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#e11d48',
+        confirmButtonText: 'ใช่, ลบเลย',
+        cancelButtonText: 'ยกเลิก'
+      });
+      if (result.isConfirmed) {
+        if (isFirebaseReady) {
+          await deleteDoc(doc(db, "nurse_shifts", docId));
+        } else {
+          allBookings = allBookings.filter(b => b.id !== docId);
+          localStorage.setItem('nurse_shifts_demo', JSON.stringify(allBookings));
+          renderCalendar();
+          updateNurseQuota();
+        }
+      }
+    }
+
+    window.changeMonth = function(step) {
+      currentMonth += step;
+      if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+      if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+      renderCalendar();
+    }
+
+    window.exportCSV = function() {
+      let csv = "\uFEFFวันที่,ชื่อพยาบาล,ประเภทเวร\n";
+      const shiftMap = { morning: 'เช้า', afternoon: 'บ่าย', night: 'ดึก', off: 'OFF' };
+      const sorted = [...allBookings].sort((a, b) => a.date.localeCompare(b.date));
+      sorted.forEach(b => {
+        csv += `${b.date},${b.nurse},${shiftMap[b.shift]}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `ตารางเวรพยาบาล_${currentYear}_${currentMonth+1}.csv`;
+      link.click();
+    }
+
+    // เริ่มต้นวาดหน้าจอครั้งแรก
+    renderCalendar();
+    updateNurseQuota();
+  </script>
 </body>
 </html>
